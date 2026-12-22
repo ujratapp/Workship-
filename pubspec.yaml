@@ -1,7 +1,7 @@
 name: workship
 description: "Workship by Wrapstick Foods - spice unit (manufacturing) and local suppliers. Owner only."
 publish_to: 'none'
-version: 1.0.3+3
+version: 1.0.4+4
 
 environment:
   sdk: ^3.14.0
@@ -15,6 +15,7 @@ dependencies:
   pdf: ^3.13.1
   printing: ^5.15.1
   path_provider: ^2.1.6
+  local_auth: ^2.3.0
   file_picker: ^13.4.0
   open_filex: ^5.0.0
   package_info_plus: ^10.2.2

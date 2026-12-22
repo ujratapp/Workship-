@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_lock.dart';
 import 'config.dart';
 import 'home.dart';
 import 'login_page.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
   await Prefs.load();
+  await AppLock.load(); // optional fingerprint lock
   runApp(const WorkshipApp());
   cleanupOldUpdateFiles();
   // Every time Workship opens: look for a newer version (after the first screen is up).
@@ -37,7 +39,7 @@ class WorkshipApp extends StatelessWidget {
       theme: restockkTheme(),
       builder: (context, child) => ColoredBox(
         color: Theme.of(context).colorScheme.surface,
-        child: SafeArea(top: false, left: false, right: false, child: child!),
+        child: SafeArea(top: false, left: false, right: false, child: AppLockGate(appName: appName, child: child!)),
       ),
       home: const _Start(),
     );

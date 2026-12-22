@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'app_lock.dart';
 import 'config.dart';
 import 'local_suppliers_page.dart';
 import 'password_page.dart';
@@ -178,6 +179,14 @@ class _AccountPageState extends State<_AccountPage> {
             leading: const Icon(Icons.lock_outline),
             title: const Text('Change password'),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordPage())),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.fingerprint),
+            title: const Text('Fingerprint lock'),
+            subtitle: const Text('Ask for the fingerprint when Workship opens (this phone)'),
+            onTap: () => appLockDialog(context),
           ),
         ),
         Card(
