@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'config.dart';
 import 'local_suppliers_page.dart';
 import 'password_page.dart';
 import 'unit_page.dart';
+import 'updater.dart';
 
 /// Who is logged in (filled after login). Workship uses the same logins as Restockk;
 /// only the OWNER login can open it.
@@ -110,14 +112,60 @@ class _WorkshipShellState extends State<WorkshipShell> {
   }
 }
 
-class _AccountPage extends StatelessWidget {
+class _AccountPage extends StatefulWidget {
   const _AccountPage();
+
+  @override
+  State<_AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<_AccountPage> {
+  String _version = '';
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((i) {
+      if (mounted) setState(() => _version = 'v${i.version} (build ${i.buildNumber})');
+    });
+  }
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    await checkForUpdate(() => context, onResult: (m) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    });
+    if (mounted) setState(() => _checking = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Account')),
       body: ListView(padding: const EdgeInsets.all(12), children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Image.asset('assets/images/workship_logo.png', width: 96, height: 96),
+            ),
+            const SizedBox(height: 8),
+            const Text(appName, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(_version.isEmpty ? appTagline : '$appTagline · $_version', style: const TextStyle(color: Colors.black54)),
+          ]),
+        ),
+        Card(
+          child: ListTile(
+            leading: _checking
+                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.system_update),
+            title: const Text('Check for updates'),
+            subtitle: const Text('Workship also checks by itself when it opens and every few hours'),
+            onTap: _checking ? null : _check,
+          ),
+        ),
         Card(
           child: ListTile(
             leading: const Icon(Icons.verified_user_outlined),

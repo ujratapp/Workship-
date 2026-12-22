@@ -37,8 +37,10 @@ Future<void> cleanupOldUpdateFiles() async {
   } catch (_) {}
 }
 
-/// Called once when the app opens. Silent when there is no update or no internet.
-Future<void> checkForUpdate(BuildContext Function() contextOf) async {
+/// Called when the app opens, every 6 hours while it stays open, and by the
+/// "Check for updates" button. Silent when there is no update or no internet,
+/// unless [onResult] is given (the button), which gets a short message back.
+Future<void> checkForUpdate(BuildContext Function() contextOf, {void Function(String msg)? onResult}) async {
   final key = updatePlatform;
   if (key == null || _checking) return;
   _checking = true;
@@ -46,9 +48,15 @@ Future<void> checkForUpdate(BuildContext Function() contextOf) async {
     final info = await PackageInfo.fromPlatform();
     final mine = int.tryParse(info.buildNumber) ?? 0;
     final row = await latestRelease(key);
-    if (row == null) return;
+    if (row == null) {
+      onResult?.call('Could not check right now. Check the internet and try again.');
+      return;
+    }
     final latest = (row['build'] as num).toInt();
-    if (latest <= mine) return;
+    if (latest <= mine) {
+      onResult?.call('You have the latest version (v${info.version}, build ${info.buildNumber}).');
+      return;
+    }
     if (row['owner_only'] == true) {
       // only the owner's phone / computer gets this one: wait until the login is known
       for (var k = 0; k < 30 && Me.realRole.isEmpty; k++) {
@@ -84,9 +92,17 @@ Future<void> checkForUpdate(BuildContext Function() contextOf) async {
     );
   } catch (_) {
     // no internet or no version list yet: just carry on
+    onResult?.call('Could not check right now. Check the internet and try again.');
   } finally {
     _checking = false;
   }
+}
+
+/// Keeps looking for updates while the app stays open (owners leave it open for days).
+Timer? _autoTimer;
+void startAutoUpdateChecks(BuildContext Function() contextOf) {
+  _autoTimer?.cancel();
+  _autoTimer = Timer.periodic(const Duration(hours: 6), (_) => checkForUpdate(contextOf));
 }
 
 class _UpdateDialog extends StatefulWidget {

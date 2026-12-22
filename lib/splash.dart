@@ -68,8 +68,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   offset: Offset(0, 14 * (1 - brand)),
                   child: Transform.scale(
                     scale: .94 + .06 * brand,
-                    child: Image.asset('assets/images/wrapstick_logo_dc.png',
-                        width: (w * .7).clamp(0, 300).toDouble(), fit: BoxFit.contain),
+                    child: ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: Image.asset('assets/images/workship_logo.png',
+                            width: (w * .34).clamp(0, 150).toDouble(), fit: BoxFit.contain)),
                   ),
                 ),
               ),
@@ -121,16 +123,18 @@ class BrandBlock extends StatelessWidget {
   const BrandBlock({super.key});
 
   static double height(double w) {
-    final logoW = (w * .7).clamp(0, 300).toDouble();
+    final logoW = (w * .34).clamp(0, 150).toDouble();
     final title = (w * .12).clamp(40, 72).toDouble();
-    return logoW * 157 / 560 + 14 + title * 1.25 + 14 + 2 + 14 + 50;
+    return logoW + 14 + title * 1.25 + 14 + 2 + 14 + 50;
   }
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Image.asset('assets/images/wrapstick_logo_dc.png', width: (w * .7).clamp(0, 300).toDouble(), fit: BoxFit.contain),
+      ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Image.asset('assets/images/workship_logo.png', width: (w * .34).clamp(0, 150).toDouble(), fit: BoxFit.contain)),
       const SizedBox(height: 14),
       Text(appName,
           style: TextStyle(

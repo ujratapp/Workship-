@@ -21,6 +21,7 @@ Future<void> main() async {
   Future.delayed(const Duration(seconds: 3), () {
     final ctx = appNavigatorKey.currentState?.overlay?.context;
     if (ctx != null) checkForUpdate(() => appNavigatorKey.currentState!.overlay!.context);
+    startAutoUpdateChecks(() => appNavigatorKey.currentState!.overlay!.context);
   });
 }
 
