@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+
+import 'config.dart';
+import 'local_suppliers_page.dart';
+import 'password_page.dart';
+import 'unit_page.dart';
+
+/// Who is logged in (filled after login). Workship uses the same logins as Restockk;
+/// only the OWNER login can open it.
+class Me {
+  static String role = '';
+  static String name = '';
+  static String realRole = '';
+  static bool mustChange = false;
+}
+
+/// Loads the login's role and opens Workship (owner only).
+class HomeGate extends StatefulWidget {
+  const HomeGate({super.key});
+
+  @override
+  State<HomeGate> createState() => _HomeGateState();
+}
+
+class _HomeGateState extends State<HomeGate> {
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final me = Map<String, dynamic>.from(await supabase.rpc('whoami') as Map);
+      Me.role = me['active'] == false ? '' : '${me['role'] ?? ''}';
+      Me.name = '${me['name'] ?? ''}';
+      Me.realRole = '${me['real_role'] ?? me['role'] ?? ''}';
+      Me.mustChange = me['must_change'] == true;
+    } catch (e) {
+      _error = niceError(e);
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_error != null) return _Message(text: 'Could not open: $_error', button: 'Try again', onTap: _load);
+    if (Me.realRole != 'admin') {
+      return const _Message(text: 'Workship is for the owner only.\nLog in with the Owner login.');
+    }
+    if (Me.mustChange) return ChangePasswordPage(first: true, onDone: _load);
+    return const WorkshipShell();
+  }
+}
+
+/// Two parts: the spice unit (manufacturing) and the local suppliers.
+class WorkshipShell extends StatefulWidget {
+  const WorkshipShell({super.key});
+
+  @override
+  State<WorkshipShell> createState() => _WorkshipShellState();
+}
+
+class _WorkshipShellState extends State<WorkshipShell> {
+  int _tab = 0;
+  int _due = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkDue();
+  }
+
+  /// red badge + "Pay now" notification when a supplier reached the limit
+  Future<void> _checkDue() async {
+    final d = await localSuppliersDue();
+    if (mounted) setState(() => _due = d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [const UnitPage(), const LocalSuppliersPage(), const _AccountPage()];
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) {
+          setState(() => _tab = i);
+          if (i == 1) _checkDue();
+        },
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.factory_outlined), selectedIcon: Icon(Icons.factory), label: 'Spice unit'),
+          NavigationDestination(
+            icon: Badge(isLabelVisible: _due > 0, label: Text('$_due'), child: const Icon(Icons.local_shipping_outlined)),
+            selectedIcon: Badge(isLabelVisible: _due > 0, label: Text('$_due'), child: const Icon(Icons.local_shipping)),
+            label: 'Suppliers',
+          ),
+          const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountPage extends StatelessWidget {
+  const _AccountPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Account')),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.verified_user_outlined),
+            title: Text(Me.name.isEmpty ? 'Owner' : Me.name),
+            subtitle: Text('${shortLogin(supabase.auth.currentUser?.email)} · $appName'),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Change password'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordPage())),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Log out'),
+            onTap: () => supabase.auth.signOut(),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  final String text;
+  final String? button;
+  final VoidCallback? onTap;
+  const _Message({required this.text, this.button, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 16),
+            if (button != null) FilledButton(onPressed: onTap, child: Text(button!)),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => supabase.auth.signOut(), child: const Text('Log out')),
+          ]),
+        ),
+      ),
+    );
+  }
+}

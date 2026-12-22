@@ -1,0 +1,143 @@
+# Online builds for Workship (phone app; owner only).
+#  - Every change saved to GitHub (main): builds the Windows + phone apps and checks them.
+#    Nothing is sent to users. The files can be downloaded from the run's page.
+#  - "Run workflow" with "publish" ticked (Claude does this when you ask to publish): builds and publishes
+#    the update at github.com/{repo}/releases. Every Workship then offers it.
+# Signing key: the secret SIGNING_BUNDLE (added once with "Set up online builds.bat").
+name: Build Workship
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', '**.sql', '**.bat', '**.pdf']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish this version to everyone'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          line=$(grep -E '^version:' pubspec.yaml | head -1)
+          version=$(echo "$line" | sed -E 's/^version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\1/')
+          build=$(echo "$line" | sed -E 's/^version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\2/')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "tag=$build" >> "$GITHUB_OUTPUT"
+          echo "pubspec version: $version+$build"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version+$build" && "$GITHUB_REF_NAME" != "v$version-$build" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $version+$build"; exit 1
+          fi
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Skip Android lint (it crashes on GitHub's machines; the office builds do not need it either)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          echo "allprojects { tasks.configureEach { t -> if (t.name.startsWith('lintVital')) t.enabled = false } }" > ~/.gradle/init.d/nolint.gradle
+      - name: Put the signing key in place
+        env:
+          SIGNING_BUNDLE: ${{ secrets.SIGNING_BUNDLE }}
+        run: |
+          if [ -z "$SIGNING_BUNDLE" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::The SIGNING_BUNDLE secret is missing. Add the SIGNING_BUNDLE secret."; exit 1
+            fi
+            echo "::warning::No signing key yet (SIGNING_BUNDLE), so the phone app was skipped."
+            echo "NOKEY=1" >> "$GITHUB_ENV"; exit 0
+          fi
+          echo "$SIGNING_BUNDLE" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/sign.zip"
+          mkdir -p "$RUNNER_TEMP/sign" && unzip -o -q "$RUNNER_TEMP/sign.zip" -d "$RUNNER_TEMP/sign"
+          cp "$RUNNER_TEMP/sign/keystore.jks" android/ci-keystore.jks
+          tr -d '\r' < "$RUNNER_TEMP/sign/key.properties" | grep -v '^storeFile' > android/key.properties
+          echo "storeFile=../ci-keystore.jks" >> android/key.properties
+      - if: env.NOKEY != '1'
+        run: flutter pub get
+      - if: env.NOKEY != '1'
+        name: Build phone app (android)
+        run: flutter build apk --release --target-platform android-arm64
+      - if: env.NOKEY != '1'
+        name: Check it is signed with the same key as before
+        run: python3 .github/apkcert.py build/app/outputs/flutter-apk/app-release.apk 7bd0999aece34cd30a6a13f94914874d30e46d9432dfeb2046784ae1400c00e6
+      - if: env.NOKEY != '1'
+        run: mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk "out/Workship_phone_v${{ needs.version.outputs.tag }}.apk"
+      - if: env.NOKEY != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/
+          retention-days: 14
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    needs: [version, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release name
+        run: echo "RELEASE_TAG=v${{ needs.version.outputs.version }}-${{ needs.version.outputs.build }}" >> "$GITHUB_ENV"
+      - name: Write version.json
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BUILD: ${{ needs.version.outputs.build }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          version, build, tag = os.environ['VERSION'], int(os.environ['BUILD']), os.environ['TAG']
+          base = 'https://github.com/' + os.environ['GITHUB_REPOSITORY'] + '/releases/download/' + os.environ['RELEASE_TAG'] + '/'
+          notes, required = '', False
+          if os.path.exists('release_notes.txt'):
+              lines = open('release_notes.txt', encoding='utf-8').read().strip().splitlines()
+              if lines and lines[0].strip().upper() == 'REQUIRED':
+                  required, lines = True, lines[1:]
+              notes = '\n'.join(lines).strip()
+          info = {'version': version, 'build': build, 'notes': notes or None, 'required': required,
+                  'files': {"android": base + "Workship_phone_v" + tag + ".apk"}}
+          json.dump(info, open('out/version.json', 'w'), indent=1)
+          open('notes.md', 'w').write(notes or 'New version')
+          print(json.dumps(info, indent=1))
+          PY
+          ls -la out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" out/* --target "$GITHUB_SHA" --title "Workship $RELEASE_TAG" --notes-file notes.md --latest
