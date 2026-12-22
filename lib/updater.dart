@@ -325,15 +325,15 @@ class _UpdateDialogState extends State<_UpdateDialog> {
 
 // =========================================================
 // Online builds: GitHub builds new versions and puts them at
-// github.com/ujratapp/workship/releases. Each one has a small "version.json".
+// github.com/ujratapp/Restockk/releases (pre-release "workship-latest"). Each one has a small "version.json".
 // The app takes whichever is newer: that, or the "app_versions" list
 // (which "Publish app update" still fills, as before).
 // =========================================================
 
-const _onlineInfoUrl = 'https://github.com/ujratapp/workship/releases/latest/download/version.json';
+const _onlineInfoUrl = 'https://github.com/ujratapp/Restockk/releases/download/workship-latest/version.json';
 
 /// Newest published version for [key] ('android', 'windows'...), or null.
-/// Workship versions are published only at github.com/ujratapp/workship/releases.
+/// Workship versions are published only at github.com/ujratapp/Restockk/releases (pre-release "workship-latest").
 Future<Map<String, dynamic>?> latestRelease(String key) => _onlineRelease(key);
 
 Future<Map<String, dynamic>?> _onlineRelease(String key) async {

@@ -8,4 +8,5 @@ Owner-only phone app of Wrapstick Foods:
 
 Same database and logins as Restockk (Supabase project "Wrapstick Inventory Management Tool");
 only the Owner login can open it. Database updates live in the Restockk repo (`database/`).
-Builds: GitHub Actions → releases (phone app). The signing key is the repo secret SIGNING_BUNDLE.
+Builds: the workflow "Build Workship" in ujratapp/Restockk (it holds the signing key) builds this code and
+publishes it as Restockk's pre-release `workship-latest`, where the app's updater looks.
