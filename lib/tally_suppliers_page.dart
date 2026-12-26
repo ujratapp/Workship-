@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'config.dart';
+import 'dues_widget.dart';
 
 // =====================================================================
 // TALLY SUPPLIERS (owner only)
@@ -68,6 +69,7 @@ class _TallySuppliersPageState extends State<TallySuppliersPage> {
         _status = '${res[2] ?? ''}';
         _loading = false;
       });
+      refreshDuesWidget();
       // older than 30 minutes: ask the store computer for fresh balances (once per opening)
       if (!_autoAsked) {
         _autoAsked = true;

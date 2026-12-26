@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app_lock.dart';
 import 'config.dart';
+import 'dues_widget.dart';
 import 'local_suppliers_page.dart';
 import 'tally_suppliers_page.dart';
 import 'password_page.dart';
@@ -81,6 +82,7 @@ class _WorkshipShellState extends State<WorkshipShell> {
   void initState() {
     super.initState();
     _checkDue();
+    connectDuesWidget();
   }
 
   /// red badge + "Pay now" notification when a supplier reached the limit
@@ -196,7 +198,10 @@ class _AccountPageState extends State<_AccountPage> {
           child: ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Log out'),
-            onTap: () => supabase.auth.signOut(),
+            onTap: () async {
+              await disconnectDuesWidget();
+              await supabase.auth.signOut();
+            },
           ),
         ),
       ]),
