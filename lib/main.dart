@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_lock.dart';
 import 'config.dart';
+import 'desktop_widget.dart';
 import 'home.dart';
 import 'login_page.dart';
 import 'prefs.dart';
@@ -12,10 +15,14 @@ import 'updater.dart';
 /// Lets the update check show its message on top of any screen.
 final appNavigatorKey = GlobalKey<NavigatorState>();
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
   await Prefs.load();
+  if (Platform.isWindows && args.contains('--widget')) {
+    await runDesktopWidget(); // the desktop dues widget, not the app
+    return;
+  }
   await AppLock.load(); // optional fingerprint lock
   runApp(const WorkshipApp());
   cleanupOldUpdateFiles();

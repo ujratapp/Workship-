@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app_lock.dart';
 import 'config.dart';
+import 'desktop_widget.dart';
 import 'dues_widget.dart';
 import 'local_suppliers_page.dart';
 import 'tally_suppliers_page.dart';
@@ -172,6 +174,28 @@ class _AccountPageState extends State<_AccountPage> {
             onTap: _checking ? null : _check,
           ),
         ),
+        if (Platform.isWindows) ...[
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.dashboard_outlined),
+              title: const Text('Open the desktop widget'),
+              subtitle: const Text('Supplier dues + client dues on the desktop, updates by itself'),
+              onTap: openDesktopWidget,
+            ),
+          ),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.power_settings_new),
+              title: const Text('Show the widget when Windows starts'),
+              value: desktopWidgetAtStartup(),
+              onChanged: (v) async {
+                await setDesktopWidgetAtStartup(v);
+                if (v) await openDesktopWidget();
+                setState(() {});
+              },
+            ),
+          ),
+        ],
         Card(
           child: ListTile(
             leading: const Icon(Icons.verified_user_outlined),
