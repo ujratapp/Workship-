@@ -22,10 +22,10 @@ const _sub = Color(0xFF9FE3C9);
 
 Future<void> runDesktopWidget() async {
   await windowManager.ensureInitialized();
-  final x = double.tryParse(Prefs.text('widget_x'));
-  final y = double.tryParse(Prefs.text('widget_y'));
-  final w = double.tryParse(Prefs.text('widget_w')) ?? 520;
-  final h = double.tryParse(Prefs.text('widget_h')) ?? 900;
+  final x = double.tryParse(Prefs.text('widget2_x'));
+  final y = double.tryParse(Prefs.text('widget2_y'));
+  final w = double.tryParse(Prefs.text('widget2_w')) ?? 1180;
+  final h = double.tryParse(Prefs.text('widget2_h')) ?? 760;
   const opts = WindowOptions(
     title: 'Workship dues',
     skipTaskbar: true,
@@ -38,7 +38,7 @@ Future<void> runDesktopWidget() async {
     if (x != null && y != null) {
       await windowManager.setPosition(Offset(x, y));
     } else {
-      await windowManager.setAlignment(Alignment.topRight);
+      await windowManager.setAlignment(Alignment.center);
     }
     await windowManager.setMinimumSize(const Size(360, 420));
     await windowManager.setResizable(true);
@@ -108,10 +108,10 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
 
   Future<void> _savePlace() async {
     final b = await windowManager.getBounds();
-    await Prefs.setText('widget_x', '${b.left}');
-    await Prefs.setText('widget_y', '${b.top}');
-    await Prefs.setText('widget_w', '${b.width}');
-    await Prefs.setText('widget_h', '${b.height}');
+    await Prefs.setText('widget2_x', '${b.left}');
+    await Prefs.setText('widget2_y', '${b.top}');
+    await Prefs.setText('widget2_w', '${b.width}');
+    await Prefs.setText('widget2_h', '${b.height}');
   }
 
   static String _firm(dynamic name) {
@@ -229,20 +229,17 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(_msg!, style: const TextStyle(color: _amt)),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Expanded(
-              child: _table(
+              child: LayoutBuilder(builder: (context, box) {
+                final supT = _table(
                 title: 'Suppliers we owe',
                 total: supTotal,
                 head: const ['Supplier', 'Firm', 'Due'],
                 rows: [
                   for (final r in _sup) [r['name'], r['firm'], _rs(r['amt'] as double)]
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: _table(
+                ]);
+                final cliT = _table(
                 title: 'Clients owe us',
                 total: cliTotal,
                 head: const ['Client', 'Khatri', 'Classic', 'Total'],
@@ -254,8 +251,17 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
                       (r['Classic'] as double) == 0 ? '—' : _rs(r['Classic'] as double),
                       _rs(r['total'] as double),
                     ]
-                ],
-              ),
+                ]);
+                // wide: side by side (suppliers left, clients right); narrow: one under the other
+                if (box.maxWidth >= 820) {
+                  return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(flex: 5, child: supT),
+                    Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 16), color: Colors.white12),
+                    Expanded(flex: 6, child: cliT),
+                  ]);
+                }
+                return Column(children: [Expanded(child: supT), const SizedBox(height: 12), Expanded(child: cliT)]);
+              }),
             ),
           ]),
         ),
@@ -298,9 +304,11 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
             : ListView.builder(
                 itemCount: rows.length,
                 itemBuilder: (_, i) => Container(
-                  margin: const EdgeInsets.only(bottom: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                  decoration: BoxDecoration(color: _row, borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: i.isEven ? _row : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Stack(children: [
                     cells(rows[i]),
                     Positioned(left: 0, top: 0, bottom: 0, child: Center(child: Text('${i + 1}', style: const TextStyle(color: Colors.white38, fontSize: 12)))),
