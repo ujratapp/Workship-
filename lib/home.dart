@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'app_lock.dart';
 import 'config.dart';
 import 'local_suppliers_page.dart';
+import 'tally_suppliers_page.dart';
 import 'password_page.dart';
 import 'unit_page.dart';
 import 'updater.dart';
@@ -90,7 +91,7 @@ class _WorkshipShellState extends State<WorkshipShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const UnitPage(), const LocalSuppliersPage(), const _AccountPage()];
+    final pages = [const UnitPage(), const LocalSuppliersPage(), const TallySuppliersPage(), const _AccountPage()];
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: NavigationBar(
@@ -106,6 +107,8 @@ class _WorkshipShellState extends State<WorkshipShell> {
             selectedIcon: Badge(isLabelVisible: _due > 0, label: Text('$_due'), child: const Icon(Icons.local_shipping)),
             label: 'Suppliers',
           ),
+          const NavigationDestination(
+              icon: Icon(Icons.account_balance_outlined), selectedIcon: Icon(Icons.account_balance), label: 'Tally dues'),
           const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
         ],
       ),
