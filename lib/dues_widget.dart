@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -15,9 +16,12 @@ const _ch = MethodChannel('workship/widget');
 /// Owner logged in: make sure the widget has its key (once per phone), then refresh it.
 Future<void> connectDuesWidget() async {
   try {
+    if (!Platform.isAndroid) return;
     final have = await _ch.invokeMethod<String>('getKey');
     if (have != null && have.length >= 32) {
-      await _ch.invokeMethod('refresh');
+      // register it again every time (repairs a widget that lost its connection)
+      await supabase.rpc('widget_key_set', params: {'p_key': have});
+      await _ch.invokeMethod('setKey', {'key': have, 'url': supabaseUrl, 'anon': supabaseKey});
       return;
     }
     final r = Random.secure();
@@ -36,7 +40,8 @@ Future<void> refreshDuesWidget() async {
 /// Logging out: the widget stops showing the dues on this phone.
 Future<void> disconnectDuesWidget() async {
   try {
-    await supabase.rpc('widget_key_clear');
+    final have = await _ch.invokeMethod<String>('getKey');
+    if (have != null) await supabase.rpc('widget_key_drop', params: {'p_key': have});
   } catch (_) {}
   try {
     await _ch.invokeMethod('clear');

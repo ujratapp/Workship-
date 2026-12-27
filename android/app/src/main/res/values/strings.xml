@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dues_widget_desc">Top 8 supplier dues from Tally</string>
+    <string name="client_dues_widget_desc">Top 8 client dues (Khatri + Classic)</string>
 </resources>
