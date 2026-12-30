@@ -222,7 +222,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final exe = Platform.resolvedExecutable;
     final installDir = File(exe).parent.path;
     final tmp = await getTemporaryDirectory();
-    final stage = Directory('${tmp.path}\\wrapstock_new');
+    final stage = Directory('${tmp.path}\\workship_new');
     setState(() => _progress = 1);
     if (await stage.exists()) await stage.delete(recursive: true);
     await stage.create(recursive: true);
@@ -244,8 +244,11 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       final subs = stage.listSync().whereType<Directory>().toList();
       if (subs.isNotEmpty) src = subs.first.path;
     }
-    if (!await File('$src\\wrapstock.exe').exists()) {
-      throw 'The update file does not contain wrapstock.exe.';
+    // the program file is named like the one running now (workship.exe)
+    final exeName = exe.split('\\').last;
+    if (!await File('$src\\$exeName').exists()) {
+      await logFile.writeAsString('No $exeName in the update\n', mode: FileMode.append);
+      throw 'The update file does not contain $exeName.';
     }
     final files = Directory(src).listSync(recursive: true).whereType<File>().toList();
     for (final f in files) {
