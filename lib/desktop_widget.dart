@@ -40,12 +40,16 @@ Future<void> runDesktopWidget() async {
     } else {
       await windowManager.setAlignment(Alignment.center);
     }
-    await windowManager.setMinimumSize(const Size(360, 420));
+    await windowManager.setMinimumSize(const Size(320, 300));
     await windowManager.setResizable(true);
     await windowManager.show();
     await windowManager.setAlwaysOnBottom(true); // stays on the desktop, under other windows
   });
-  runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: _DuesBoard()));
+  runApp(const MaterialApp(
+    debugShowCheckedModeBanner: false,
+    // drag any edge or corner to make it bigger / smaller
+    home: DragToResizeArea(resizeEdgeSize: 8, child: _DuesBoard()),
+  ));
 }
 
 /// Start the widget now (from the app).
@@ -247,11 +251,11 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
                   for (final r in _cli) [r['name'], _rs(r['total'] as double)]
                 ]);
                 // wide: side by side (suppliers left, clients right); narrow: one under the other
-                if (box.maxWidth >= 820) {
+                if (box.maxWidth >= 700) {
                   return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(flex: 5, child: supT),
+                    Expanded(flex: 6, child: supT),
                     Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 16), color: Colors.white12),
-                    Expanded(flex: 6, child: cliT),
+                    Expanded(flex: 4, child: cliT),
                   ]);
                 }
                 return Column(children: [Expanded(child: supT), const SizedBox(height: 12), Expanded(child: cliT)]);
@@ -273,8 +277,8 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
                 style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: color)),
           ),
           for (var i = 1; i < c.length; i++)
-            Expanded(
-              flex: i == c.length - 1 ? 3 : (four ? 3 : 2),
+            SizedBox(
+              width: i == c.length - 1 ? 104 : (four ? 90 : 70),
               child: Text('${c[i]}',
                   textAlign: i == 1 && c.length == 3 ? TextAlign.left : TextAlign.right,
                   maxLines: 1,
