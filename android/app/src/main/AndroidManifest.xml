@@ -55,6 +55,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/dues_widget_info" />
         </receiver>
+        <service android:name=".DuesListService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver android:name=".ClientDuesWidget" android:exported="true" android:label="Client dues">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
