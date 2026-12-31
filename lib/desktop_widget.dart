@@ -242,15 +242,9 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
                 final cliT = _table(
                 title: 'Clients owe us',
                 total: cliTotal,
-                head: const ['Client', 'Khatri', 'Classic', 'Total'],
+                head: const ['Client', 'Total outstanding'],
                 rows: [
-                  for (final r in _cli)
-                    [
-                      r['name'],
-                      (r['Khatri'] as double) == 0 ? '—' : _rs(r['Khatri'] as double),
-                      (r['Classic'] as double) == 0 ? '—' : _rs(r['Classic'] as double),
-                      _rs(r['total'] as double),
-                    ]
+                  for (final r in _cli) [r['name'], _rs(r['total'] as double)]
                 ]);
                 // wide: side by side (suppliers left, clients right); narrow: one under the other
                 if (box.maxWidth >= 820) {

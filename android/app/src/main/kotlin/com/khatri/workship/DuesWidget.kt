@@ -24,7 +24,7 @@ class DuesWidget : DuesBase() {
     override val clients = false
 }
 
-/** Home-screen widget 2: ALL clients who owe us (Khatri + Classic = total), biggest first (scrolls). */
+/** Home-screen widget 2: ALL clients who owe us — total outstanding (Khatri + Classic), biggest first (scrolls). */
 class ClientDuesWidget : DuesBase() {
     override val clients = true
 }
@@ -192,10 +192,9 @@ class DuesListFactory(private val ctx: Context, private val clients: Boolean) : 
         val r = rows.getJSONObject(i)
         v.setTextViewText(R.id.n, "${i + 1}. ${r.optString("name")}")
         if (clients) {
-            val k = r.optDouble("khatri", 0.0)
-            val c = r.optDouble("classic", 0.0)
-            v.setTextViewText(R.id.f, "Khatri ${if (k == 0.0) "—" else DuesBase.rs(k)}  ·  Classic ${if (c == 0.0) "—" else DuesBase.rs(c)}")
+            v.setViewVisibility(R.id.f, android.view.View.GONE) // clients: just the total outstanding
         } else {
+            v.setViewVisibility(R.id.f, android.view.View.VISIBLE)
             v.setTextViewText(R.id.f, r.optString("firm"))
         }
         v.setTextViewText(R.id.a, DuesBase.rs(r.optDouble("amount", 0.0)))
