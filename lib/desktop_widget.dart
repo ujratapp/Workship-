@@ -276,11 +276,11 @@ class _DuesBoardState extends State<_DuesBoard> with WindowListener {
             Expanded(
               flex: i == c.length - 1 ? 3 : (four ? 3 : 2),
               child: Text('${c[i]}',
-                  textAlign: i == 1 && !four ? TextAlign.left : TextAlign.right,
+                  textAlign: i == 1 && c.length == 3 ? TextAlign.left : TextAlign.right,
                   maxLines: 1,
                   style: TextStyle(
                     fontWeight: i == c.length - 1 ? FontWeight.w800 : FontWeight.w500,
-                    color: color ?? (i == c.length - 1 ? _amt : (i == 1 && !four ? _sub : Colors.white70)),
+                    color: color ?? (i == c.length - 1 ? _amt : (i == 1 && c.length == 3 ? _sub : Colors.white70)),
                   )),
             ),
         ]);
