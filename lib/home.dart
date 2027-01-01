@@ -79,7 +79,7 @@ class WorkshipShell extends StatefulWidget {
   State<WorkshipShell> createState() => _WorkshipShellState();
 }
 
-class _WorkshipShellState extends State<WorkshipShell> {
+class _WorkshipShellState extends State<WorkshipShell> with WidgetsBindingObserver {
   int _tab = 0;
   int _due = 0;
 
@@ -94,6 +94,59 @@ class _WorkshipShellState extends State<WorkshipShell> {
         if (c.method == 'shared') _takeShared();
       });
       Future.delayed(const Duration(milliseconds: 600), _takeShared);
+      WidgetsBinding.instance.addObserver(this);
+      Future.delayed(const Duration(seconds: 1), _checkCopied);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) _checkCopied();
+  }
+
+  // WhatsApp can't share a text message to other apps, only Copy it.
+  // So: copy his message in WhatsApp, open Workship → it offers to make bills from it.
+  String _lastCopied = '';
+  Future<void> _checkCopied() async {
+    if (_openShare || !mounted) return;
+    try {
+      final c = (await Clipboard.getData('text/plain'))?.text?.trim() ?? '';
+      if (c.isEmpty || c == _lastCopied || c.length > 2000) return;
+      final looks = RegExp(r'\d+\s*(kg|kilo|ltr|litre|liter|gm|pcs|dozen|payment|pay|rs)\b|(paneer|dudh|doodh|milk|anda|egg|पनीर|दूध)',
+              caseSensitive: false)
+          .hasMatch(c);
+      if (!looks) return;
+      _lastCopied = c;
+      if (!mounted) return;
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          icon: const Icon(Icons.chat_outlined, size: 34),
+          title: const Text('Make bills from the copied message?'),
+          content: Text('“${c.length > 160 ? '${c.substring(0, 160)}…' : c}”'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('No')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Yes')),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+      _openShare = true;
+      final party = await _askParty(false);
+      if (party != null && mounted) {
+        await Navigator.push(
+            context, MaterialPageRoute(builder: (_) => WaMessagePage(text: c, supplierId: '${party['id']}')));
+        _checkDue();
+      }
+      _openShare = false;
+    } catch (_) {
+      _openShare = false;
     }
   }
 
