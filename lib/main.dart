@@ -63,7 +63,7 @@ class _Start extends StatefulWidget {
 }
 
 class _StartState extends State<_Start> {
-  bool _splash = true;
+  bool _splash = false; // no opening animation (owner's choice, 1 Jan 2027)
 
   @override
   Widget build(BuildContext context) {
