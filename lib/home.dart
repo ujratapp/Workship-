@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -102,15 +103,57 @@ class _WorkshipShellState extends State<WorkshipShell> {
   Future<void> _takeShared() async {
     if (_openShare) return;
     try {
-      final t = await _share.invokeMethod<String>('take');
-      if (t == null || t.trim().isEmpty || !mounted) return;
+      final got = await _share.invokeMethod<Map>('take');
+      if (got == null || !mounted) return;
+      final text = '${got['text'] ?? ''}'.trim();
+      final images = [for (final b in (got['images'] as List? ?? [])) if (b is Uint8List) b];
+      if (text.isEmpty && images.isEmpty) return;
       _openShare = true;
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => WaMessagePage(text: t)));
+      final party = await _askParty(images.isNotEmpty);
+      if (party != null && mounted) {
+        if (images.isNotEmpty) {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => AddSlipPage(supplier: party, photos: images)));
+        } else {
+          await Navigator.push(
+              context, MaterialPageRoute(builder: (_) => WaMessagePage(text: text, supplierId: '${party['id']}')));
+        }
+        _checkDue();
+      }
       _openShare = false;
-      _checkDue();
     } catch (_) {
       _openShare = false;
     }
+  }
+
+  /// "Share to which party?" — the local suppliers
+  Future<Map<String, dynamic>?> _askParty(bool photo) async {
+    List<Map<String, dynamic>> list = [];
+    try {
+      list = List<Map<String, dynamic>>.from(await supabase.from('ls_balance').select().order('name'));
+    } catch (_) {}
+    if (!mounted) return null;
+    return showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(photo ? 'Share this slip to which party?' : 'Share this message to which party?',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+          if (list.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('No suppliers found.')),
+          for (final p in list)
+            ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(c, p),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
   }
 
   /// red badge + "Pay now" notification when a supplier reached the limit

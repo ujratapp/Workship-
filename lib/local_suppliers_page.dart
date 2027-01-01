@@ -611,7 +611,8 @@ String _num(dynamic v) {
 
 class AddSlipPage extends StatefulWidget {
   final Map<String, dynamic> supplier;
-  const AddSlipPage({super.key, required this.supplier});
+  final List<Uint8List> photos; // shared from WhatsApp: read straight away
+  const AddSlipPage({super.key, required this.supplier, this.photos = const []});
 
   @override
   State<AddSlipPage> createState() => _AddSlipPageState();
@@ -619,6 +620,15 @@ class AddSlipPage extends StatefulWidget {
 
 class _AddSlipPageState extends State<AddSlipPage> {
   final List<Uint8List> _photos = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.photos.isNotEmpty) {
+      _photos.addAll(widget.photos);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _readSlip());
+    }
+  }
   final List<_Line> _lines = [];
   final _slipNo = TextEditingController(), _written = TextEditingController(), _note = TextEditingController();
   DateTime _when = DateTime.now();
