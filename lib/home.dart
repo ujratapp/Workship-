@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app_lock.dart';
@@ -11,6 +12,7 @@ import 'tally_suppliers_page.dart';
 import 'password_page.dart';
 import 'unit_page.dart';
 import 'updater.dart';
+import 'wa_message_page.dart';
 
 /// Who is logged in (filled after login). Workship uses the same logins as Restockk;
 /// only the OWNER login can open it.
@@ -85,6 +87,30 @@ class _WorkshipShellState extends State<WorkshipShell> {
     super.initState();
     _checkDue();
     connectDuesWidget();
+    // a supplier's WhatsApp message shared to Workship (WhatsApp → Share → Workship)
+    if (Platform.isAndroid) {
+      _share.setMethodCallHandler((c) async {
+        if (c.method == 'shared') _takeShared();
+      });
+      Future.delayed(const Duration(milliseconds: 600), _takeShared);
+    }
+  }
+
+  static const _share = MethodChannel('workship/share');
+  bool _openShare = false;
+
+  Future<void> _takeShared() async {
+    if (_openShare) return;
+    try {
+      final t = await _share.invokeMethod<String>('take');
+      if (t == null || t.trim().isEmpty || !mounted) return;
+      _openShare = true;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => WaMessagePage(text: t)));
+      _openShare = false;
+      _checkDue();
+    } catch (_) {
+      _openShare = false;
+    }
   }
 
   /// red badge + "Pay now" notification when a supplier reached the limit

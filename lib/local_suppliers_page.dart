@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bus_alarm.dart';
 import 'config.dart';
 import 'prefs.dart';
+import 'wa_message_page.dart';
 
 // =====================================================================
 // LOCAL SUPPLIERS (owner only)
@@ -325,6 +326,12 @@ class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
     if (saved == true) _load();
   }
 
+  Future<void> _fromWhatsApp() async {
+    final saved = await Navigator.push<bool>(
+        context, MaterialPageRoute(builder: (_) => WaMessagePage(text: '', supplierId: widget.supplierId)));
+    if (saved == true) _load();
+  }
+
   Future<void> _addPayment() async {
     final amt = TextEditingController(text: n(_s?['outstanding']) > 0 ? qty(_s!['outstanding']) : '');
     final note = TextEditingController();
@@ -461,6 +468,12 @@ class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
                             Text('📞 ${s['phone']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                         ]),
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: _fromWhatsApp,
+                      icon: const Icon(Icons.chat_outlined),
+                      label: const Text('From his WhatsApp message (paste)'),
                     ),
                     const SizedBox(height: 6),
                     Row(children: [
