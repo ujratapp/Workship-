@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'bus_alarm.dart';
 import 'config.dart';
@@ -326,6 +327,67 @@ class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
     if (saved == true) _load();
   }
 
+  /// WhatsApp statement for the supplier to confirm: each supply, each payment, running balance.
+  Future<void> _shareStatement() async {
+    final days = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text('Statement of which period?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          for (final o in const [(7, 'Last 7 days'), (15, 'Last 15 days'), (30, 'Last 30 days'), (60, 'Last 60 days')])
+            ListTile(title: Text(o.$2), onTap: () => Navigator.pop(c, o.$1)),
+        ]),
+      ),
+    );
+    if (days == null || _s == null) return;
+    final now = DateTime.now();
+    final from = DateTime(now.year, now.month, now.day).subtract(Duration(days: days - 1));
+    final df = DateFormat('d MMM');
+    final rows = <({DateTime d, double bill, double paid, String note})>[];
+    for (final x in _slips) {
+      final d = DateTime.tryParse('${x['slip_date']}');
+      if (d != null && !d.isBefore(from)) rows.add((d: d, bill: n(x['total']), paid: 0, note: ''));
+    }
+    for (final x in _pays) {
+      final d = DateTime.tryParse('${x['paid_on']}');
+      if (d != null && !d.isBefore(from)) rows.add((d: d, bill: 0, paid: n(x['amount']), note: '${x['mode'] ?? ''}'));
+    }
+    rows.sort((a, b) => a.d.compareTo(b.d) != 0 ? a.d.compareTo(b.d) : (a.bill > 0 ? -1 : 1));
+    final closing = n(_s!['outstanding']);
+    final opening = closing - rows.fold<double>(0, (a, r) => a + r.bill - r.paid);
+    var bal = opening;
+    final lines = <String>[
+      '*Statement · ${_s!['name']}*',
+      '${df.format(from)} to ${df.format(now)}',
+      '',
+      'Balance on ${df.format(from.subtract(const Duration(days: 1)))}: ${rs(opening)}',
+      '',
+    ];
+    for (final r in rows) {
+      bal += r.bill - r.paid;
+      lines.add(r.bill > 0
+          ? '${df.format(r.d)}  Supply ${rs(r.bill)}  · Bal ${rs(bal)}'
+          : '${df.format(r.d)}  Paid ${rs(r.paid)}${r.note.isEmpty ? '' : ' (${r.note})'}  · Bal ${rs(bal)}');
+    }
+    if (rows.isEmpty) lines.add('No supply or payment in these days.');
+    final supplied = rows.fold<double>(0, (a, r) => a + r.bill), paid = rows.fold<double>(0, (a, r) => a + r.paid);
+    lines
+      ..add('')
+      ..add('Total supply: ${rs(supplied)}')
+      ..add('Total paid: ${rs(paid)}')
+      ..add('*Balance till ${df.format(now)}: ${rs(closing)}*')
+      ..add('')
+      ..add('Please check and confirm 🙏');
+    final phone = '${_s!['phone'] ?? ''}'.replaceAll(RegExp(r'\D'), '');
+    final to = phone.length == 10 ? '91$phone' : phone; // his number if saved, else choose in WhatsApp
+    await launchUrl(Uri.parse('https://wa.me/$to?text=${Uri.encodeComponent(lines.join('\n'))}'),
+        mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _fromWhatsApp() async {
     final saved = await Navigator.push<bool>(
         context, MaterialPageRoute(builder: (_) => WaMessagePage(text: '', supplierId: widget.supplierId)));
@@ -468,6 +530,13 @@ class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
                             Text('📞 ${s['phone']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                         ]),
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    FilledButton.tonalIcon(
+                      onPressed: _shareStatement,
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD9FDD3), foregroundColor: const Color(0xFF075E54)),
+                      icon: const Icon(Icons.share),
+                      label: const Text('Send statement on WhatsApp'),
                     ),
                     const SizedBox(height: 6),
                     OutlinedButton.icon(
